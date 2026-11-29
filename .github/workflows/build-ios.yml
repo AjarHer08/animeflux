@@ -45,8 +45,23 @@ jobs:
       # `flutter build ios --no-codesign` masih menuntut Development Team di Xcode baru,
       # jadi: Flutter hanya menyiapkan konfigurasi (+ pod install), lalu xcodebuild
       # dipanggil langsung dengan penandatanganan dimatikan.
+      # Unduhan pod dari GitHub kadang ditolak (rate-limit anonim: "could not read Username").
+      # Pakai token bawaan workflow untuk semua clone github.com + ulangi sampai 4x.
       - name: Siapkan konfigurasi Flutter + pod install
-        run: flutter build ios --config-only --release --no-codesign --no-tree-shake-icons
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          export GIT_TERMINAL_PROMPT=0
+          for i in 1 2 3 4; do
+            echo "== Percobaan $i =="
+            if flutter build ios --config-only --release --no-codesign --no-tree-shake-icons; then
+              exit 0
+            fi
+            rm -rf ios/Pods ios/Podfile.lock
+            sleep $((i * 20))
+          done
+          echo "pod install gagal 4x"; exit 1
 
       - name: Build iOS (xcodebuild, tanpa tanda tangan)
         run: |
