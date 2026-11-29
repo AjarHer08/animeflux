@@ -30,3 +30,4 @@ android/local.properties
 
 # Keystore tetap untuk tanda tangan rilis (sengaja di-commit)
 !android/app/animeflux.jks
+log-ios.txt
