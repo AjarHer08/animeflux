@@ -562,7 +562,7 @@ List<String> extractPageImages(dom.Document doc, String html, String base) {
     final out = <String>[];
     final seen = <String>{};
     final junk = RegExp(
-      r'(logo|avatar|gravatar|/themes/|\.svg(\?|$)|histats|klikcdn|88cdn|emoji|loading|placeholder|/ads?[-_/])',
+      r'(logo|avatar|gravatar|/themes/|\.svg(\?|$)|histats|klikcdn\.com/wp-content|88cdn|emoji|loading|placeholder|/ads?[-_/]|\d{3}x(90|100|250|600)\.(gif|webp|jpe?g|png))',
       caseSensitive: false,
     );
     for (final u in raw) {

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.12
+- Komik: akar masalah "chapter hanya sampul / tidak ada gambar" di Komikstation ditemukan: gambar halaman chapter dihosting di `img.klikcdn.com/data-manga/...`, sedangkan domain `klikcdn.com` diblokir seluruhnya oleh filter iklan (parser komik DAN aturan adblock bawaan) karena banner judi juga di sana. Kini hanya path banner (`/wp-content/uploads/`, ukuran 728x90 dsb.) yang diblokir; `/data-manga/` lolos.
+
 ## 1.1.11
 - Komik / pembaca: "Tidak ada gambar yang terbaca" diperbaiki dengan cadangan terakhir yang tidak bergantung pada struktur HTML: chapter dibuka di WebView tersembunyi, digulir sampai bawah (memicu lazy-load), lalu gambar besar dipilih dari kontainer pembaca (di luar sidebar/header/footer/rekomendasi).
 

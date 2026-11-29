@@ -80,7 +80,8 @@ const String kBuiltinFilterList = r'''
 ||acscdn.com^
 ||cdn4ads.com^
 ! --- Banner judi online yang terlihat di situs sumber ---
-||klikcdn.com^
+! klikcdn.com juga CDN gambar komik asli (/data-manga/) -> blok hanya path banner.
+||klikcdn.com/wp-content/uploads/
 ||akseskdslot.net^
 ||aksesin.top^
 ||klik.top^
@@ -99,7 +100,7 @@ const String kBuiltinFilterList = r'''
 ##a[href*="klikcdn.com"]
 ##a[href*="akseskdslot.net"]
 ##a[href*="aksesin.top"]
-##img[src*="klikcdn.com"]
+##img[src*="klikcdn.com/wp-content/"]
 ##img[src*="88cdn.cloud"]
 ##a[href*="menujupenta.site"]
 ##a[href*="kegz.site"]

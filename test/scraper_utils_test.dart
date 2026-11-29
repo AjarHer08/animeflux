@@ -94,4 +94,11 @@ void main() {
     expect(extractPageImages(parseHtml(html), html, 'https://k.org'),
         ['https://c.x/1.jpg', 'https://c.x/2.jpg']);
   });
+
+  test('ts_reader: gambar di img.klikcdn.com/data-manga tidak dibuang, banner dibuang', () {
+    const html = '''<script>ts_reader.run({"post_id":1,"sources":[{"source":"Server 1","images":["https:\\/\\/img.klikcdn.com\\/data-manga\\/manga_a\\/b\\/001_c.jpg","https:\\/\\/img.klikcdn.com\\/data-manga\\/manga_a\\/b\\/002_d.jpg","https:\\/\\/img.klikcdn.com\\/wp-content\\/uploads\\/2026\\/11\\/slot728x90.webp"]}]});</script>''';
+    final pages = extractPageImages(parseHtml(html), html, 'https://komikstation.org');
+    expect(pages.length, 2);
+    expect(pages.first, contains('/data-manga/'));
+  });
 }
