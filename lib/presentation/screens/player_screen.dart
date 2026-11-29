@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -290,7 +291,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     } on MissingPluginException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Picture-in-Picture belum didukung di perangkat ini. Aktifkan via MainActivity (Android 8+).')),
+          SnackBar(
+            content: Text(Platform.isIOS
+                ? 'Picture-in-Picture belum tersedia di versi iOS.'
+                : 'Picture-in-Picture belum didukung di perangkat ini. Aktifkan via MainActivity (Android 8+).'),
+          ),
         );
       }
     } catch (e) {

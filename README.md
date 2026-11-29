@@ -226,3 +226,15 @@ Aplikasi ini bersifat **non-komersial** dan hanya sebagai jembatan ke sumber pub
 ---
 
 Dibuat dengan ❤️ untuk penggemar anime Indonesia.
+
+
+## Versi iOS
+
+Workflow `Build iOS (IPA)` (`.github/workflows/build-ios.yml`) membuat IPA **tanpa tanda tangan** di runner macOS
+dan melampirkannya ke GitHub Release (`AnimeFlux-ios.ipa`) setiap tag `v*`. Folder `ios/` dibuat saat build
+(`flutter create`) lalu disesuaikan oleh `scripts/ios/patch_ios.py`.
+
+Memasang di iPhone (tanpa App Store): sideload dengan AltStore / SideStore / Sideloadly memakai Apple ID gratis
+(masa aktif 7 hari lalu perlu dipasang ulang) atau TrollStore bila perangkat mendukung.
+
+Beda dengan Android: Picture-in-Picture belum ada di iOS; pembaruan manual (unduh IPA baru lalu sideload ulang).

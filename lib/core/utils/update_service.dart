@@ -1,6 +1,8 @@
 /// Cek pembaruan lewat GitHub Releases (AjarHer08/animeflux).
 library;
 
+import 'dart:io' show Platform;
+
 import 'package:dio/dio.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -27,8 +29,15 @@ class UpdateInfo {
     required this.hasUpdate,
   });
 
-  /// URL unduhan terbaik: universal APK kalau ada, selain itu halaman rilis.
+  /// URL unduhan terbaik: IPA (iOS) / universal APK (Android) kalau ada,
+  /// selain itu halaman rilis.
   String get downloadUrl {
+    if (Platform.isIOS) {
+      for (final e in assets.entries) {
+        if (e.key.toLowerCase().endsWith('.ipa')) return e.value;
+      }
+      return releaseUrl;
+    }
     for (final e in assets.entries) {
       if (e.key.toLowerCase().contains('universal')) return e.value;
     }
@@ -82,7 +91,7 @@ class UpdateService {
       final m = Map<String, dynamic>.from(a as Map);
       final name = (m['name'] ?? '').toString();
       final url = (m['browser_download_url'] ?? '').toString();
-      if (name.endsWith('.apk') && url.isNotEmpty) assets[name] = url;
+      if ((name.endsWith('.apk') || name.endsWith('.ipa')) && url.isNotEmpty) assets[name] = url;
     }
 
     try {

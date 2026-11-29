@@ -30,6 +30,7 @@ dependencies:
   media_kit: ^1.1.11
   media_kit_video: ^1.2.4
   media_kit_libs_android_video: ^1.3.6
+  media_kit_libs_ios_video: ^1.1.4
 
   # Download manager
   flutter_downloader: ^1.11.8
