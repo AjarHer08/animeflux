@@ -78,22 +78,27 @@ def patch_pbxproj():
 def patch_app_delegate():
     p = IOS / "Runner" / "AppDelegate.swift"
     s = p.read_text()
+    print("---- AppDelegate.swift (asli) ----")
+    print(s)
+    print("----------------------------------")
     if "FlutterDownloaderPlugin" in s:
         return
-    m = re.search(r"didFinishLaunchingWithOptions[^{]*\{\n", s)
-    if not m:
+    m = re.search(r"^([ \t]*)return super\.application\(application, didFinishLaunchingWithOptions: launchOptions\)",
+                  s, re.M)
+    if not m or "import Flutter" not in s:
         print("PERINGATAN: AppDelegate tidak dikenali; callback flutter_downloader dilewati")
         return
-    helper = (
+    indent = m.group(1)
+    call = f"{indent}FlutterDownloaderPlugin.setPluginRegistrantCallback(registerDownloaderPlugin)\n"
+    s = s[: m.start()] + call + s[m.start():]
+    s = s.replace("import Flutter\n", "import Flutter\nimport flutter_downloader\n", 1)
+    s += (
         "\nfunc registerDownloaderPlugin(registry: FlutterPluginRegistry) {\n"
         "  if !registry.hasPlugin(\"FlutterDownloaderPlugin\") {\n"
         "    FlutterDownloaderPlugin.register(with: registry.registrar(forPlugin: \"FlutterDownloaderPlugin\")!)\n"
         "  }\n"
         "}\n"
     )
-    s = s.replace("import Flutter\n", "import Flutter\nimport flutter_downloader\n", 1)
-    s = s[: m.end()] + "    FlutterDownloaderPlugin.setPluginRegistrantCallback(registerDownloaderPlugin)\n" + s[m.end():]
-    s += helper
     p.write_text(s)
     print("AppDelegate ok")
 
