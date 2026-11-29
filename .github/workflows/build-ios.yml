@@ -42,13 +42,31 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build iOS (no-codesign)
-        run: flutter build ios --release --no-codesign --no-tree-shake-icons
+      # `flutter build ios --no-codesign` masih menuntut Development Team di Xcode baru,
+      # jadi: Flutter hanya menyiapkan konfigurasi (+ pod install), lalu xcodebuild
+      # dipanggil langsung dengan penandatanganan dimatikan.
+      - name: Siapkan konfigurasi Flutter + pod install
+        run: flutter build ios --config-only --release --no-codesign --no-tree-shake-icons
+
+      - name: Build iOS (xcodebuild, tanpa tanda tangan)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios_xc \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tail -n 150
 
       - name: Kemas IPA
         run: |
+          APP=build/ios_xc/Build/Products/Release-iphoneos/Runner.app
+          test -d "$APP" || { echo "Runner.app tidak ditemukan"; find build/ios_xc -name '*.app' -maxdepth 6; exit 1; }
           mkdir -p dist Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/
+          cp -R "$APP" Payload/
           zip -qry dist/AnimeFlux-ios.ipa Payload
           ls -lh dist
 

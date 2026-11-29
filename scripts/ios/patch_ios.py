@@ -50,7 +50,10 @@ def patch_podfile():
         "\n    target.build_configurations.each do |config|\n"
         "      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']\n"
         "      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'PERMISSION_NOTIFICATIONS=1'\n"
-        "      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '13.0'\n"
+        "      config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'\n"
+        "      config.build_settings['CODE_SIGNING_REQUIRED'] = 'NO'\n"
+        "      config.build_settings['CODE_SIGN_IDENTITY'] = ''\n"
+        "      config.build_settings['EXPANDED_CODE_SIGN_IDENTITY'] = ''\n"
         "    end\n"
     )
     if "PERMISSION_NOTIFICATIONS" not in s:
