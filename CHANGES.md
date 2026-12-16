@@ -1,5 +1,9 @@
 # Changelog
 
+## Belum dirilis
+- Otakudesu pindah domain: `otakudesu.blog` -> `otakudesu.show`.
+- Pengaturan: menu baru **Domain sumber anime** (Otakudesu, Hidoristream, Lendrive) selain Domain sumber komik, supaya pengguna bisa mengganti alamat sendiri bila situs pindah. Ada tombol Reset (kembali ke bawaan), alamat dirapikan otomatis (https://, tanpa garis miring di ujung), dan domain baru otomatis dikecualikan dari pemblokir iklan.
+
 ## 1.1.12
 - Komik: akar masalah "chapter hanya sampul / tidak ada gambar" di Komikstation ditemukan: gambar halaman chapter dihosting di `img.klikcdn.com/data-manga/...`, sedangkan domain `klikcdn.com` diblokir seluruhnya oleh filter iklan (parser komik DAN aturan adblock bawaan) karena banner judi juga di sana. Kini hanya path banner (`/wp-content/uploads/`, ukuran 728x90 dsb.) yang diblokir; `/data-manga/` lolos.
 

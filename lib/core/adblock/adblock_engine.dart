@@ -18,6 +18,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/models/comic.dart' show ComicSourceId, ComicSourceIdX;
+import '../constants.dart';
 import '../utils/http_client.dart';
 import '../utils/logger.dart';
 import 'builtin_rules.dart';
@@ -382,6 +384,15 @@ class AdblockEngine extends ChangeNotifier {
         }
       }
       all.allowHosts.addAll(kAdblockNeverBlock);
+      // Domain sumber yang diatur pengguna (anime & komik) juga tidak boleh diblokir.
+      final urls = [
+        for (final s in SourceId.values) s.baseUrl,
+        for (final s in ComicSourceId.values) s.baseUrl,
+      ];
+      for (final u in urls) {
+        final h = Uri.tryParse(u)?.host ?? '';
+        if (h.isNotEmpty) all.allowHosts.add(h);
+      }
       _parsed = all;
 
       final paths = <RegExp>[];

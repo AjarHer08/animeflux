@@ -248,6 +248,13 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.dns),
+                  title: const Text('Domain sumber anime'),
+                  subtitle: const Text('Ubah jika situs pindah domain (mis. otakudesu.blog → .show)'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _editAnimeDomains(context),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.dns_outlined),
                   title: const Text('Domain sumber komik'),
                   subtitle: const Text('Ubah jika situs pindah domain (mis. v7 → v8)'),
                   trailing: const Icon(Icons.chevron_right),
@@ -443,39 +450,118 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _editDomains(BuildContext context) async {
-    final ctrls = {
-      for (final s in ComicSourceId.values) s: TextEditingController(text: s.baseUrl),
-    };
+  /// Rapikan input domain: tambah https:// bila lupa, buang spasi & garis miring
+  /// di ujung. Mengembalikan null bila bukan URL yang valid.
+  String? _normalizeDomain(String raw) {
+    var v = raw.trim();
+    if (v.isEmpty) return '';
+    if (!v.startsWith('http://') && !v.startsWith('https://')) v = 'https://$v';
+    final uri = Uri.tryParse(v);
+    if (uri == null || uri.host.isEmpty || !uri.host.contains('.')) return null;
+    while (v.endsWith('/')) {
+      v = v.substring(0, v.length - 1);
+    }
+    return v;
+  }
+
+  /// Dialog ubah domain: satu kolom per sumber + tombol Reset ke bawaan.
+  /// [save] dipanggil per sumber dengan domain baru, atau null (= kembali ke bawaan).
+  Future<void> _domainDialog(
+    BuildContext context, {
+    required String title,
+    required List<({String label, String current, String fallback, Future<void> Function(String?) save})> items,
+  }) async {
+    final ctrls = [for (final i in items) TextEditingController(text: i.current)];
+    String? error;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Domain sumber komik'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final s in ComicSourceId.values)
-                TextField(
-                  controller: ctrls[s],
-                  keyboardType: TextInputType.url,
-                  decoration: InputDecoration(labelText: s.label, hintText: s.defaultBaseUrl),
-                ),
-            ],
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: Text(title),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextField(
+                      controller: ctrls[i],
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        labelText: items[i].label,
+                        hintText: items[i].fallback,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(error!, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                  ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => setState(() {
+                for (var i = 0; i < items.length; i++) {
+                  ctrls[i].text = items[i].fallback;
+                }
+                error = null;
+              }),
+              child: const Text('Reset'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            FilledButton(
+              onPressed: () {
+                for (var i = 0; i < items.length; i++) {
+                  if (_normalizeDomain(ctrls[i].text) == null) {
+                    setState(() => error = 'Alamat "${items[i].label}" tidak valid (contoh: https://situs.com)');
+                    return;
+                  }
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Simpan')),
-        ],
       ),
     );
     if (ok != true) return;
-    for (final s in ComicSourceId.values) {
-      final v = ctrls[s]!.text.trim();
-      await s.setBaseUrl(v == s.defaultBaseUrl ? null : v);
+    for (var i = 0; i < items.length; i++) {
+      final v = _normalizeDomain(ctrls[i].text) ?? '';
+      await items[i].save(v.isEmpty || v == items[i].fallback ? null : v);
+    }
+    // Domain baru juga harus lolos pemblokir iklan.
+    await AdblockEngine.instance.rebuild();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Domain disimpan. Buka ulang halaman untuk memuat dari domain baru.')),
+      );
     }
   }
+
+  Future<void> _editAnimeDomains(BuildContext context) => _domainDialog(
+        context,
+        title: 'Domain sumber anime',
+        items: [
+          for (final s in SourceId.values)
+            (label: s.label, current: s.baseUrl, fallback: s.defaultBaseUrl, save: s.setBaseUrl),
+        ],
+      );
+
+  Future<void> _editDomains(BuildContext context) => _domainDialog(
+        context,
+        title: 'Domain sumber komik',
+        items: [
+          for (final s in ComicSourceId.values)
+            (label: s.label, current: s.baseUrl, fallback: s.defaultBaseUrl, save: s.setBaseUrl),
+        ],
+      );
 
   Future<bool?> _confirm(BuildContext context, String title) {
     return showDialog<bool>(

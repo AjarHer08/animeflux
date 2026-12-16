@@ -13,6 +13,7 @@ const List<String> kAdblockNeverBlock = [
   'kiryuu.to',
   'kiryuu.id',
   'kiryuu.io',
+  'otakudesu.show',
   'otakudesu.blog',
   'hidoristream.online',
   'lendrive.web.id',

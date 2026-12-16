@@ -1,6 +1,8 @@
 /// Konstanta global aplikasi AnimeFlux
 library;
 
+import 'theme/app_theme.dart' show sharedPreferencesInstance;
+
 /// Versi aplikasi
 const String kAppVersion = '1.1.12';
 const String kAppName = 'AnimeFlux';
@@ -25,14 +27,35 @@ extension SourceIdX on SourceId {
     }
   }
 
-  String get baseUrl {
+  /// Domain bawaan (dipakai bila pengguna belum mengubahnya di Pengaturan).
+  String get defaultBaseUrl {
     switch (this) {
       case SourceId.otakudesu:
-        return 'https://otakudesu.blog';
+        return 'https://otakudesu.show';
       case SourceId.hidoristream:
         return 'https://v10.hidoristream.online';
       case SourceId.lendrive:
         return 'https://lendrive.web.id';
+    }
+  }
+
+  String get _prefKey => 'anime_base_$name';
+
+  /// Domain situs anime sering pindah. Pengguna bisa menggantinya dari
+  /// Pengaturan -> Domain sumber anime tanpa menunggu pembaruan aplikasi.
+  String get baseUrl {
+    final v = sharedPreferencesInstance.getString(_prefKey);
+    if (v != null && v.startsWith('http')) {
+      return v.endsWith('/') ? v.substring(0, v.length - 1) : v;
+    }
+    return defaultBaseUrl;
+  }
+
+  Future<void> setBaseUrl(String? url) async {
+    if (url == null || url.trim().isEmpty) {
+      await sharedPreferencesInstance.remove(_prefKey);
+    } else {
+      await sharedPreferencesInstance.setString(_prefKey, url.trim());
     }
   }
 

@@ -7,7 +7,7 @@ Domain bisa diubah dari Pengaturan > Ekstensi > Domain sumber komik jika situs p
 
 **Anime**:
 
-- 📺 **Otakudesu** (`https://otakudesu.blog`) — Streaming utama
+- 📺 **Otakudesu** (`https://otakudesu.show`) — Streaming utama
 - 🌊 **Hidoristream** (`https://v10.hidoristream.online`) — Streaming + ongoing
 - 📁 **Lendrive** (`https://lendrive.web.id`) — Download MKV/MP4 720p/1080p HEVC
 

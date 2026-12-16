@@ -18,7 +18,7 @@ void main() {
 <li><strong>Mp4 360p</strong><a href="https://desudrive.com/x">Desudrive</a>
 <a href="https://pixeldrain.com/u/abc">Pixeldrain</a></li>
 </ul></div>''');
-    final list = parseDownloadLinks(doc, 'https://otakudesu.blog');
+    final list = parseDownloadLinks(doc, 'https://otakudesu.show');
     expect(list.length, 2);
     expect(list.first.quality, VideoQuality.q360);
     expect(list.first.host, 'desudrive');
