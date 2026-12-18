@@ -4,7 +4,7 @@ library;
 import 'theme/app_theme.dart' show sharedPreferencesInstance;
 
 /// Versi aplikasi
-const String kAppVersion = '1.1.13';
+const String kAppVersion = '1.1.14';
 const String kAppName = 'AnimeFlux';
 
 /// Dukungan pengguna / donasi (Saweria).

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.14
+
+- Favorit & Riwayat kini mendukung komik (pilihan Anime | Komik).
+- Perbaikan: daftar Favorit anime langsung ter-refresh setelah bookmark.
+
 ## 1.1.13
 - Otakudesu pindah domain: `otakudesu.blog` -> `otakudesu.show`.
 - Pengaturan: menu baru **Domain sumber anime** (Otakudesu, Hidoristream, Lendrive) selain Domain sumber komik, supaya pengguna bisa mengganti alamat sendiri bila situs pindah. Ada tombol Reset (kembali ke bawaan), alamat dirapikan otomatis (https://, tanpa garis miring di ujung), dan domain baru otomatis dikecualikan dari pemblokir iklan.
