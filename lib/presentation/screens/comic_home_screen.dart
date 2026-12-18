@@ -576,7 +576,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                       ),
                   ],
                 ),
-                title('Jumlah chapter'),
+                title('Minimal jumlah chapter'),
                 Wrap(
                   spacing: 8,
                   children: [

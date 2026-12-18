@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.17
+
+- Filter jumlah chapter diubah jadi **minimal chapter**: Semua, 20+, 50+, 100+ (komik dengan chapter sedikit tersaring keluar, yang banyak tetap tampil).
+
 ## 1.1.16
 
 - **Favorit & Riwayat kini benar-benar mendukung komik**: pilihan Anime | Komik di kedua tab. Bookmark komik tampil di Favorit → Komik; chapter yang dibaca tercatat di Riwayat → Komik (cover, chapter terakhir, halaman, waktu) dan bisa dilanjutkan dari sana.

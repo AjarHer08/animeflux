@@ -13,23 +13,22 @@ void main() {
     expect(Comic.parseChapterNumber(null), isNull);
   });
 
-  test('ComicChapterRange memisahkan chapter sedikit dan banyak', () {
+  test('ComicChapterRange = minimal jumlah chapter', () {
     expect(ComicChapterRange.all.matches(1), isTrue);
-    expect(ComicChapterRange.upTo20.matches(20), isTrue);
-    expect(ComicChapterRange.upTo20.matches(21), isFalse);
-    expect(ComicChapterRange.from21to50.matches(21), isTrue);
-    expect(ComicChapterRange.from21to50.matches(50), isTrue);
-    expect(ComicChapterRange.from21to50.matches(51), isFalse);
-    expect(ComicChapterRange.from51to100.matches(51), isTrue);
-    expect(ComicChapterRange.from51to100.matches(100), isTrue);
-    expect(ComicChapterRange.over100.matches(100), isFalse);
-    expect(ComicChapterRange.over100.matches(173), isTrue);
+    expect(ComicChapterRange.min20.matches(19), isFalse);
+    expect(ComicChapterRange.min20.matches(20), isTrue);
+    expect(ComicChapterRange.min50.matches(49), isFalse);
+    expect(ComicChapterRange.min50.matches(50), isTrue);
+    expect(ComicChapterRange.min50.matches(173), isTrue);
+    expect(ComicChapterRange.min100.matches(99), isFalse);
+    expect(ComicChapterRange.min100.matches(100), isTrue);
+    expect(ComicChapterRange.min100.label, '100+');
   });
 
   test('ComicFilter: chapters ikut isDefault, copyWith, dan perbandingan', () {
     const f = ComicFilter();
     expect(f.isDefault, isTrue);
-    final g = f.copyWith(chapters: ComicChapterRange.over100);
+    final g = f.copyWith(chapters: ComicChapterRange.min100);
     expect(g.isDefault, isFalse);
     expect(g == f, isFalse);
     expect(g.copyWith(chapters: ComicChapterRange.all).isDefault, isTrue);

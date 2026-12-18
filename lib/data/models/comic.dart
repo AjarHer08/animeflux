@@ -62,38 +62,41 @@ extension ComicStatusFilterX on ComicStatusFilter {
   }
 }
 
-/// Rentang jumlah chapter (untuk membedakan komik yang chapternya sedikit / banyak).
-enum ComicChapterRange { all, upTo20, from21to50, from51to100, over100 }
+/// Batas minimal jumlah chapter (untuk membedakan komik yang chapternya
+/// sedikit / banyak). "50+" berarti 50 chapter atau lebih.
+enum ComicChapterRange { all, min20, min50, min100 }
 
 extension ComicChapterRangeX on ComicChapterRange {
   String get label {
     switch (this) {
       case ComicChapterRange.all:
         return 'Semua';
-      case ComicChapterRange.upTo20:
-        return '1–20';
-      case ComicChapterRange.from21to50:
-        return '21–50';
-      case ComicChapterRange.from51to100:
-        return '51–100';
-      case ComicChapterRange.over100:
+      case ComicChapterRange.min20:
+        return '20+';
+      case ComicChapterRange.min50:
+        return '50+';
+      case ComicChapterRange.min100:
         return '100+';
     }
   }
 
-  bool matches(int n) {
+  /// Batas bawah (null = tanpa batas).
+  int? get minChapters {
     switch (this) {
       case ComicChapterRange.all:
-        return true;
-      case ComicChapterRange.upTo20:
-        return n <= 20;
-      case ComicChapterRange.from21to50:
-        return n >= 21 && n <= 50;
-      case ComicChapterRange.from51to100:
-        return n >= 51 && n <= 100;
-      case ComicChapterRange.over100:
-        return n > 100;
+        return null;
+      case ComicChapterRange.min20:
+        return 20;
+      case ComicChapterRange.min50:
+        return 50;
+      case ComicChapterRange.min100:
+        return 100;
     }
+  }
+
+  bool matches(int n) {
+    final min = minChapters;
+    return min == null || n >= min;
   }
 }
 
