@@ -5,18 +5,53 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/anime.dart';
+import '../../data/models/comic.dart';
 import '../../data/models/episode.dart';
 import '../../data/models/watch_history.dart';
+import '../../data/repositories/comic_repository.dart';
 import '../providers/favorites_providers.dart';
+import '../widgets/comic_cover.dart';
+import '../widgets/media_kind_toggle.dart';
+import 'comic_detail_screen.dart';
 import 'player_screen.dart';
 
-class HistoryScreen extends ConsumerWidget {
+class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final async = ref.watch(historyListProvider);
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  MediaKind _kind = MediaKind.anime;
+
+  Future<void> _confirmClear() async {
+    final isAnime = _kind == MediaKind.anime;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isAnime ? 'Hapus semua riwayat tonton?' : 'Hapus semua riwayat baca?'),
+        content: Text(isAnime
+            ? 'Semua riwayat tonton anime akan dihapus permanen.'
+            : 'Daftar riwayat baca komik akan dihapus. Tanda chapter yang sudah dibaca tetap tersimpan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    if (isAnime) {
+      final repo = await ref.read(historyRepositoryProvider.future);
+      await repo.clear();
+      ref.invalidate(historyListProvider);
+    } else {
+      await ComicLibrary.instance.clearHistory();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -36,53 +71,132 @@ class HistoryScreen extends ConsumerWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_sweep),
-                  tooltip: 'Hapus semua riwayat',
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (_) => AlertDialog(
-                        title: const Text('Hapus semua riwayat?'),
-                        content: const Text(
-                            'Semua riwayat tonton akan dihapus permanen.'),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-                          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Hapus')),
-                        ],
-                      ),
-                    );
-                    if (confirmed != true) return;
-                    final repo = await ref.read(historyRepositoryProvider.future);
-                    await repo.clear();
-                    ref.invalidate(historyListProvider);
-                  },
+                  tooltip: _kind == MediaKind.anime
+                      ? 'Hapus semua riwayat tonton'
+                      : 'Hapus semua riwayat baca',
+                  onPressed: _confirmClear,
                 ),
               ],
             ),
           ),
-          Expanded(
-            child: async.when(
-              data: (list) {
-                if (list.isEmpty) {
-                  return _EmptyState(
-                    icon: Icons.history,
-                    title: 'Belum ada riwayat',
-                    description: 'Setelah menonton, riwayat akan muncul di sini untuk resume cepat.',
-                  );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: list.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, i) => _HistoryTile(entry: list[i]),
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: MediaKindToggle(
+              value: _kind,
+              onChanged: (k) => setState(() => _kind = k),
             ),
+          ),
+          Expanded(
+            child: _kind == MediaKind.anime ? _animeList() : const _ComicHistoryList(),
           ),
         ],
       ),
     );
+  }
+
+  Widget _animeList() {
+    final async = ref.watch(historyListProvider);
+    return async.when(
+      data: (list) {
+        if (list.isEmpty) {
+          return const _EmptyState(
+            icon: Icons.history,
+            title: 'Belum ada riwayat',
+            description: 'Setelah menonton, riwayat akan muncul di sini untuk resume cepat.',
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: list.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, i) => _HistoryTile(entry: list[i]),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e')),
+    );
+  }
+}
+
+/// Riwayat baca komik: komik + chapter terakhir + halaman terakhir.
+class _ComicHistoryList extends StatelessWidget {
+  const _ComicHistoryList();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: ComicLibrary.instance,
+      builder: (context, _) {
+        final list = ComicLibrary.instance.history;
+        if (list.isEmpty) {
+          return const _EmptyState(
+            icon: Icons.history,
+            title: 'Belum ada riwayat baca',
+            description: 'Setelah membaca chapter komik, riwayatnya akan muncul di sini.',
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: list.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, i) => _ComicHistoryTile(entry: list[i]),
+        );
+      },
+    );
+  }
+}
+
+class _ComicHistoryTile extends StatelessWidget {
+  final ComicHistoryEntry entry;
+  const _ComicHistoryTile({required this.entry});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final comic = entry.comic;
+    final pos = ComicLibrary.instance.scrollPos(comic.id, entry.chapterUrl);
+    final detail = [
+      if (entry.chapterTitle.isNotEmpty) entry.chapterTitle,
+      if (pos != null) 'hal. ${pos.page + 1}',
+    ].join(' • ');
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(width: 56, height: 80, child: ComicCover(comic: comic)),
+      ),
+      title: Text(comic.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (detail.isNotEmpty) Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 2),
+          Text(
+            '${comic.source.label} • ${_ago(entry.at)}',
+            style: TextStyle(fontSize: 11, color: scheme.outline),
+          ),
+        ],
+      ),
+      trailing: IconButton(
+        icon: const Icon(Icons.close, size: 20),
+        tooltip: 'Hapus dari riwayat',
+        onPressed: () => ComicLibrary.instance.removeHistory(comic.id),
+      ),
+      // Buka detail komik: tombol "Lanjut" di sana membuka chapter & halaman terakhir.
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ComicDetailScreen(comic: comic)),
+      ),
+    );
+  }
+
+  static String _ago(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'Baru saja';
+    if (d.inMinutes < 60) return '${d.inMinutes} menit lalu';
+    if (d.inHours < 24) return '${d.inHours} jam lalu';
+    if (d.inDays < 7) return '${d.inDays} hari lalu';
+    return '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
   }
 }
 

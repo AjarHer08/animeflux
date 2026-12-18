@@ -34,6 +34,17 @@ class HistoryRepository {
     );
   }
 
+  /// Catat bahwa episode dibuka (mis. diputar lewat WebView yang tidak melaporkan
+  /// posisi). Posisi & durasi yang sudah tersimpan untuk episode itu dipertahankan.
+  Future<void> touch(WatchHistoryEntry entry) async {
+    final old = getAll()
+        .where((e) => e.animeId == entry.animeId && e.episodeId == entry.episodeId)
+        .firstOrNull;
+    await record(old == null
+        ? entry
+        : entry.copyWith(position: old.position, duration: old.duration));
+  }
+
   /// Ambil posisi resume untuk episode tertentu
   Duration? getResumePosition(String animeId, String episodeId) {
     final items = getAll();

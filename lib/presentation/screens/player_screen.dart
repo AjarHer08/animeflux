@@ -109,6 +109,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         });
         return;
       }
+      await _touchHistory();
       await _playMirror(0);
     } catch (e) {
       _safeSetState(() {
@@ -116,6 +117,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         _error = true;
         _errorMessage = 'Gagal memuat episode: $e';
       });
+    }
+  }
+
+  /// Masukkan episode ke Riwayat begitu dibuka, tanpa menunggu pemutar
+  /// melaporkan durasi (mirror WebView tidak pernah melaporkannya).
+  Future<void> _touchHistory() async {
+    try {
+      final repo = await ref.read(historyRepositoryProvider.future);
+      await repo.touch(WatchHistoryEntry(
+        animeId: widget.anime.id,
+        animeTitle: widget.anime.title,
+        animeCover: widget.anime.cover,
+        source: widget.anime.source,
+        episodeId: widget.episode.id,
+        episodeTitle: widget.episode.title,
+        episodeUrl: widget.episode.url,
+        position: Duration.zero,
+        duration: Duration.zero,
+        watchedAt: DateTime.now(),
+      ));
+      if (mounted) ref.invalidate(historyListProvider);
+    } catch (e) {
+      logger.w('Catat riwayat gagal: $e');
     }
   }
 

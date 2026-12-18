@@ -216,7 +216,7 @@ class _ComicReaderScreenState extends State<ComicReaderScreen> with WidgetsBindi
         }
       });
       if (pages.isNotEmpty) {
-        await ComicLibrary.instance.markRead(comicId, _chapter);
+        await ComicLibrary.instance.markRead(comicId, _chapter, comic: widget.comic);
       }
     } catch (e) {
       if (mounted) {

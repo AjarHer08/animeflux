@@ -24,6 +24,35 @@ class ComicRepository {
 
 final comicRepository = ComicRepository();
 
+/// Satu entri riwayat baca: komik + chapter terakhir yang dibuka.
+class ComicHistoryEntry {
+  final Comic comic;
+  final String chapterUrl;
+  final String chapterTitle;
+  final DateTime at;
+
+  const ComicHistoryEntry({
+    required this.comic,
+    required this.chapterUrl,
+    required this.chapterTitle,
+    required this.at,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'comic': comic.toJson(),
+        'chapterUrl': chapterUrl,
+        'chapterTitle': chapterTitle,
+        'at': at.toIso8601String(),
+      };
+
+  factory ComicHistoryEntry.fromJson(Map<String, dynamic> j) => ComicHistoryEntry(
+        comic: Comic.fromJson(Map<String, dynamic>.from(j['comic'] as Map)),
+        chapterUrl: j['chapterUrl'] as String,
+        chapterTitle: (j['chapterTitle'] as String?) ?? '',
+        at: DateTime.tryParse((j['at'] as String?) ?? '') ?? DateTime.now(),
+      );
+}
+
 /// Bookmark + chapter terakhir dibaca (disimpan di SharedPreferences).
 class ComicLibrary extends ChangeNotifier {
   ComicLibrary._() {
@@ -34,15 +63,21 @@ class ComicLibrary extends ChangeNotifier {
   static const _bmKey = 'comic_bookmarks_v1';
   static const _progKey = 'comic_progress_v1';
   static const _ratioKey = 'comic_ratios_v1';
+  static const _histKey = 'comic_history_v1';
+  static const _histMax = 200;
 
   final List<Comic> _bookmarks = [];
   final Map<String, Map<String, dynamic>> _progress = {};
+
+  /// Riwayat baca, terbaru di depan; satu entri per komik.
+  final List<ComicHistoryEntry> _history = [];
 
   /// Rasio tinggi/lebar tiap halaman per chapter (kunci = URL chapter).
   /// Dipakai agar posisi scroll bisa dipulihkan persis walau gambar belum dimuat.
   final Map<String, List<double>> _ratios = {};
 
   List<Comic> get bookmarks => List.unmodifiable(_bookmarks);
+  List<ComicHistoryEntry> get history => List.unmodifiable(_history);
   bool isBookmarked(String id) => _bookmarks.any((c) => c.id == id);
 
   void _load() {
@@ -60,6 +95,11 @@ class ComicLibrary extends ChangeNotifier {
         });
       }
     } catch (_) {}
+    for (final s in prefs.getStringList(_histKey) ?? const <String>[]) {
+      try {
+        _history.add(ComicHistoryEntry.fromJson(jsonDecode(s) as Map<String, dynamic>));
+      } catch (_) {}
+    }
     try {
       final raw = prefs.getString(_ratioKey);
       if (raw != null) {
@@ -93,7 +133,7 @@ class ComicLibrary extends ChangeNotifier {
     return read.contains(chapterUrl);
   }
 
-  Future<void> markRead(String comicId, ComicChapter ch) async {
+  Future<void> markRead(String comicId, ComicChapter ch, {Comic? comic}) async {
     final p = _progress.putIfAbsent(comicId, () => <String, dynamic>{});
     final read = ((p['read'] as List?)?.cast<String>() ?? <String>[]).toList();
     if (!read.contains(ch.url)) read.add(ch.url);
@@ -102,6 +142,35 @@ class ComicLibrary extends ChangeNotifier {
     p['last'] = ch.url;
     p['title'] = ch.title;
     await sharedPreferencesInstance.setString(_progKey, jsonEncode(_progress));
+    if (comic != null) await _recordHistory(comic, ch);
+    notifyListeners();
+  }
+
+  // -------------------------------------------------------------- riwayat
+
+  Future<void> _recordHistory(Comic comic, ComicChapter ch) async {
+    _history.removeWhere((e) => e.comic.id == comic.id);
+    _history.insert(
+      0,
+      ComicHistoryEntry(comic: comic, chapterUrl: ch.url, chapterTitle: ch.title, at: DateTime.now()),
+    );
+    if (_history.length > _histMax) _history.removeRange(_histMax, _history.length);
+    await _persistHistory();
+  }
+
+  Future<void> _persistHistory() => sharedPreferencesInstance
+      .setStringList(_histKey, _history.map((e) => jsonEncode(e.toJson())).toList());
+
+  Future<void> removeHistory(String comicId) async {
+    _history.removeWhere((e) => e.comic.id == comicId);
+    await _persistHistory();
+    notifyListeners();
+  }
+
+  /// Hapus daftar riwayat. Tanda "sudah dibaca" dan posisi baca tetap disimpan.
+  Future<void> clearHistory() async {
+    _history.clear();
+    await sharedPreferencesInstance.remove(_histKey);
     notifyListeners();
   }
 

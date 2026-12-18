@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.16
+
+- **Favorit & Riwayat kini benar-benar mendukung komik**: pilihan Anime | Komik di kedua tab. Bookmark komik tampil di Favorit → Komik; chapter yang dibaca tercatat di Riwayat → Komik (cover, chapter terakhir, halaman, waktu) dan bisa dilanjutkan dari sana.
+- Riwayat tonton anime: episode kini tercatat begitu dibuka (sebelumnya hanya tercatat bila pemutar sudah melaporkan durasi, jadi mirror WebView / keluar sebelum ±10 detik tidak masuk riwayat).
+- Favorit anime langsung ter-refresh setelah bookmark.
+- Tab Komik: header (judul, pencarian, sumber, kategori, filter, mode) ikut ter-scroll, hilang saat menggulir ke bawah dan muncul lagi saat ke atas.
+- Filter baru **Jumlah chapter**: 1–20, 21–50, 51–100, 100+.
+- Catatan: perubahan di 1.1.14 dan 1.1.15 hanya berupa nomor versi; isinya baru masuk di 1.1.16.
+
 ## 1.1.14
 
 - Favorit & Riwayat kini mendukung komik (pilihan Anime | Komik).

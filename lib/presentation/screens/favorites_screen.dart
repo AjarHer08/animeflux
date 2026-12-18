@@ -5,17 +5,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/anime.dart';
+import '../../data/repositories/comic_repository.dart';
 import '../providers/favorites_providers.dart';
 import '../widgets/anime_grid.dart';
+import '../widgets/media_kind_toggle.dart';
+import 'comic_home_screen.dart' show ComicGridView;
 import 'detail_screen.dart';
 
-class FavoritesScreen extends ConsumerWidget {
+class FavoritesScreen extends ConsumerStatefulWidget {
   const FavoritesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final async = ref.watch(favoritesListProvider);
+  ConsumerState<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
+  MediaKind _kind = MediaKind.anime;
+
+  @override
+  Widget build(BuildContext context) {
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -28,34 +36,69 @@ class FavoritesScreen extends ConsumerWidget {
                     .headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w700)),
           ),
-          Expanded(
-            child: async.when(
-              data: (list) {
-                if (list.isEmpty) {
-                  return _EmptyState(
-                    icon: Icons.bookmark_outline,
-                    title: 'Belum ada favorit',
-                    description: 'Tekan ikon bookmark di halaman detail anime untuk menyimpan ke favorit.',
-                  );
-                }
-                return AnimeGrid(
-                  animes: list,
-                  onTap: (a) => _goToDetail(context, ref, a),
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: MediaKindToggle(
+              value: _kind,
+              onChanged: (k) => setState(() => _kind = k),
             ),
+          ),
+          Expanded(
+            child: _kind == MediaKind.anime ? _animeList() : const _ComicBookmarks(),
           ),
         ],
       ),
     );
   }
 
-  void _goToDetail(BuildContext context, WidgetRef ref, Anime anime) {
+  Widget _animeList() {
+    final async = ref.watch(favoritesListProvider);
+    return async.when(
+      data: (list) {
+        if (list.isEmpty) {
+          return const _EmptyState(
+            icon: Icons.bookmark_outline,
+            title: 'Belum ada favorit',
+            description: 'Tekan ikon bookmark di halaman detail anime untuk menyimpan ke favorit.',
+          );
+        }
+        return AnimeGrid(
+          animes: list,
+          onTap: (a) => _goToDetail(context, a),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e')),
+    );
+  }
+
+  void _goToDetail(BuildContext context, Anime anime) {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => DetailScreen(anime: anime)),
+    );
+  }
+}
+
+/// Bookmark komik (dari ikon bookmark di halaman detail komik).
+class _ComicBookmarks extends StatelessWidget {
+  const _ComicBookmarks();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: ComicLibrary.instance,
+      builder: (context, _) {
+        final list = ComicLibrary.instance.bookmarks;
+        if (list.isEmpty) {
+          return const _EmptyState(
+            icon: Icons.bookmark_outline,
+            title: 'Belum ada favorit komik',
+            description: 'Tekan ikon bookmark di halaman detail komik untuk menyimpan ke favorit.',
+          );
+        }
+        return ComicGridView(comics: list);
+      },
     );
   }
 }

@@ -62,6 +62,41 @@ extension ComicStatusFilterX on ComicStatusFilter {
   }
 }
 
+/// Rentang jumlah chapter (untuk membedakan komik yang chapternya sedikit / banyak).
+enum ComicChapterRange { all, upTo20, from21to50, from51to100, over100 }
+
+extension ComicChapterRangeX on ComicChapterRange {
+  String get label {
+    switch (this) {
+      case ComicChapterRange.all:
+        return 'Semua';
+      case ComicChapterRange.upTo20:
+        return '1–20';
+      case ComicChapterRange.from21to50:
+        return '21–50';
+      case ComicChapterRange.from51to100:
+        return '51–100';
+      case ComicChapterRange.over100:
+        return '100+';
+    }
+  }
+
+  bool matches(int n) {
+    switch (this) {
+      case ComicChapterRange.all:
+        return true;
+      case ComicChapterRange.upTo20:
+        return n <= 20;
+      case ComicChapterRange.from21to50:
+        return n >= 21 && n <= 50;
+      case ComicChapterRange.from51to100:
+        return n >= 51 && n <= 100;
+      case ComicChapterRange.over100:
+        return n > 100;
+    }
+  }
+}
+
 class ComicGenre extends Equatable {
   final String slug;
   final String label;
@@ -77,22 +112,28 @@ class ComicFilter extends Equatable {
   final ComicStatusFilter status;
   final ComicGenre? genre;
   final ComicOrder order;
+  final ComicChapterRange chapters;
 
   const ComicFilter({
     this.category = ComicCategory.all,
     this.status = ComicStatusFilter.all,
     this.genre,
     this.order = ComicOrder.latest,
+    this.chapters = ComicChapterRange.all,
   });
 
   bool get isDefault =>
-      category == ComicCategory.all && status == ComicStatusFilter.all && genre == null;
+      category == ComicCategory.all &&
+      status == ComicStatusFilter.all &&
+      genre == null &&
+      chapters == ComicChapterRange.all;
 
   ComicFilter copyWith({
     ComicCategory? category,
     ComicStatusFilter? status,
     ComicOrder? order,
     ComicGenre? genre,
+    ComicChapterRange? chapters,
     bool clearGenre = false,
   }) =>
       ComicFilter(
@@ -100,10 +141,11 @@ class ComicFilter extends Equatable {
         status: status ?? this.status,
         order: order ?? this.order,
         genre: clearGenre ? null : (genre ?? this.genre),
+        chapters: chapters ?? this.chapters,
       );
 
   @override
-  List<Object?> get props => [category, status, genre, order];
+  List<Object?> get props => [category, status, genre, order, chapters];
 }
 
 extension ComicSourceIdX on ComicSourceId {
@@ -198,6 +240,17 @@ class Comic extends Equatable {
   });
 
   static String makeId(ComicSourceId s, String slug) => '${s.name}::$slug';
+
+  /// Nomor chapter terbaru dari teks seperti "Chapter 173" -> 173, "Ch. 15.1" -> 15.
+  /// Null bila tidak ada angka.
+  int? get latestChapterNumber => parseChapterNumber(latestChapter);
+
+  static int? parseChapterNumber(String? text) {
+    if (text == null || text.trim().isEmpty) return null;
+    final m = RegExp(r'(?:chapter|chap|ch)\.?\s*(\d+)', caseSensitive: false).firstMatch(text) ??
+        RegExp(r'(\d+)').firstMatch(text);
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
 
   Comic copyWith({
     String? title,

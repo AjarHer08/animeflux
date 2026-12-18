@@ -48,7 +48,9 @@ class _ComicHomeScreenState extends State<ComicHomeScreen> {
   }
 
   int get _activeFilters =>
-      (_filter.status != ComicStatusFilter.all ? 1 : 0) + (_filter.genre != null ? 1 : 0);
+      (_filter.status != ComicStatusFilter.all ? 1 : 0) +
+      (_filter.genre != null ? 1 : 0) +
+      (_filter.chapters != ComicChapterRange.all ? 1 : 0);
 
   Future<void> _openFilterSheet() async {
     final scraper = comicRepository.scraperFor(_source);
@@ -69,9 +71,15 @@ class _ComicHomeScreenState extends State<ComicHomeScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      // Header (judul, pencarian, filter) ikut ter-scroll bersama daftar: hilang
+      // saat menggulir ke bawah, muncul lagi saat menggulir ke atas.
+      child: NestedScrollView(
+        floatHeaderSlivers: true,
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text('Komik',
@@ -160,7 +168,9 @@ class _ComicHomeScreenState extends State<ComicHomeScreen> {
               ],
             ),
           ),
-          if (_filter.genre != null || _filter.status != ComicStatusFilter.all)
+          if (_filter.genre != null ||
+              _filter.status != ComicStatusFilter.all ||
+              _filter.chapters != ComicChapterRange.all)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: Align(
@@ -178,6 +188,12 @@ class _ComicHomeScreenState extends State<ComicHomeScreen> {
                         label: Text(_filter.status.label),
                         onDeleted: () =>
                             setState(() => _filter = _filter.copyWith(status: ComicStatusFilter.all)),
+                      ),
+                    if (_filter.chapters != ComicChapterRange.all)
+                      InputChip(
+                        label: Text('${_filter.chapters.label} chapter'),
+                        onDeleted: () =>
+                            setState(() => _filter = _filter.copyWith(chapters: ComicChapterRange.all)),
                       ),
                   ],
                 ),
@@ -200,31 +216,87 @@ class _ComicHomeScreenState extends State<ComicHomeScreen> {
               }),
             ),
           ),
-          Expanded(
-            child: (_mode == _Mode.bookmark && _query.isEmpty)
+              ],
+            ),
+          ),
+        ],
+        body: (_mode == _Mode.bookmark && _query.isEmpty)
                 ? _BookmarkGrid(color: scheme.outline)
                 : _PagedComicGrid(
                     key: ValueKey(
                         '${_source.name}-${_mode.name}-${_filter.category.name}-${_filter.status.name}-'
-                        '${_filter.genre?.slug}-${_filter.order.name}-$_query'),
-                    maxEmptyPages: _query.isNotEmpty ? 1 : 4,
-                    loader: (page) {
+                        '${_filter.genre?.slug}-${_filter.order.name}-${_filter.chapters.name}-$_query'),
+                    // Dengan filter chapter, banyak halaman bisa habis tersaring.
+                    maxEmptyPages: _query.isNotEmpty
+                        ? (_filter.chapters != ComicChapterRange.all ? 4 : 1)
+                        : (_filter.chapters != ComicChapterRange.all ? 10 : 4),
+                    minBatch: _filter.chapters != ComicChapterRange.all ? 10 : 1,
+                    loader: (page) async {
                       final scraper = comicRepository.scraperFor(_source);
-                      if (_query.isNotEmpty) return scraper.search(_query, page: page);
+                      if (_query.isNotEmpty) {
+                        return _byChapters(await scraper.search(_query, page: page), _filter.chapters);
+                      }
                       // Tombol Terbaru/Populer menentukan urutan, kecuali pengguna
                       // memilih urutan lain (A-Z / baru ditambahkan) lewat Filter.
                       var order = _filter.order;
                       if (order == ComicOrder.latest || order == ComicOrder.popular) {
                         order = _mode == _Mode.popular ? ComicOrder.popular : ComicOrder.latest;
                       }
-                      return scraper.browse(page: page, filter: _filter.copyWith(order: order));
+                      final list = await scraper.browse(page: page, filter: _filter.copyWith(order: order));
+                      return _byChapters(list, _filter.chapters);
                     },
                   ),
-          ),
-        ],
       ),
     );
   }
+}
+
+/// Cache jumlah chapter hasil baca halaman detail (kunci = id komik).
+final Map<String, int?> _chapterCountCache = {};
+
+/// Saring [list] menurut rentang jumlah chapter. Nomor chapter terbaru dipakai
+/// bila daftar sumber memuatnya; bila tidak (mis. Kiryuu), dibaca dari halaman
+/// detail (paralel terbatas, di-cache).
+Future<List<Comic>> _byChapters(List<Comic> list, ComicChapterRange range) async {
+  if (range == ComicChapterRange.all) return list;
+
+  final counts = <String, int?>{};
+  final unknown = <Comic>[];
+  for (final c in list) {
+    final n = c.latestChapterNumber ?? _chapterCountCache[c.id];
+    if (n != null) {
+      counts[c.id] = n;
+    } else if (!_chapterCountCache.containsKey(c.id)) {
+      unknown.add(c);
+    }
+  }
+
+  const pool = 6;
+  for (var i = 0; i < unknown.length; i += pool) {
+    final chunk = unknown.skip(i).take(pool).toList();
+    await Future.wait(chunk.map((c) async {
+      try {
+        final d = await comicRepository
+            .scraperFor(c.source)
+            .getDetail(c)
+            .timeout(const Duration(seconds: 20));
+        final n = d.chapters.isEmpty
+            ? null
+            : (Comic.parseChapterNumber(d.chapters.first.title) ?? d.chapters.length);
+        _chapterCountCache[c.id] = n;
+        counts[c.id] = n;
+      } catch (_) {
+        // Gagal sementara: jangan di-cache supaya dicoba lagi nanti.
+      }
+    }));
+  }
+
+  final out = <Comic>[];
+  for (final c in list) {
+    final n = counts[c.id] ?? _chapterCountCache[c.id];
+    if (n != null && range.matches(n)) out.add(c);
+  }
+  return out;
 }
 
 class _BookmarkGrid extends StatelessWidget {
@@ -243,7 +315,7 @@ class _BookmarkGrid extends StatelessWidget {
                 textAlign: TextAlign.center, style: TextStyle(color: color)),
           );
         }
-        return _ComicGridView(comics: list);
+        return ComicGridView(comics: list);
       },
     );
   }
@@ -255,7 +327,17 @@ class _PagedComicGrid extends StatefulWidget {
   /// Berapa halaman kosong/duplikat beruntun yang ditoleransi sebelum dianggap
   /// habis (filter di sisi aplikasi bisa mengosongkan satu halaman saja).
   final int maxEmptyPages;
-  const _PagedComicGrid({super.key, required this.loader, this.maxEmptyPages = 1});
+
+  /// Jumlah item baru minimal per pemuatan. Dengan filter chapter, satu halaman
+  /// sumber bisa menyisakan hanya beberapa komik; lanjut ambil halaman berikutnya
+  /// supaya daftar cukup panjang untuk di-scroll.
+  final int minBatch;
+  const _PagedComicGrid({
+    super.key,
+    required this.loader,
+    this.maxEmptyPages = 1,
+    this.minBatch = 1,
+  });
 
   @override
   State<_PagedComicGrid> createState() => _PagedComicGridState();
@@ -263,7 +345,6 @@ class _PagedComicGrid extends StatefulWidget {
 
 class _PagedComicGridState extends State<_PagedComicGrid> {
   final List<Comic> _items = [];
-  final _scroll = ScrollController();
   int _page = 0;
   bool _loading = false;
   bool _end = false;
@@ -272,16 +353,7 @@ class _PagedComicGridState extends State<_PagedComicGrid> {
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(() {
-      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 600) _loadMore();
-    });
     _loadMore();
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
   }
 
   Future<void> _loadMore() async {
@@ -292,21 +364,31 @@ class _PagedComicGridState extends State<_PagedComicGrid> {
     });
     try {
       final known = _items.map((e) => e.id).toSet();
-      var fresh = <Comic>[];
+      final fresh = <Comic>[];
       var page = _page;
-      for (var tries = 0; tries < widget.maxEmptyPages; tries++) {
+      var empties = 0; // halaman beruntun tanpa item baru
+      var fetched = 0;
+      while (fresh.length < widget.minBatch &&
+          empties < widget.maxEmptyPages &&
+          fetched < widget.maxEmptyPages + 6) {
+        fetched++;
         page += 1;
         List<Comic> next;
         try {
           next = await widget.loader(page);
         } catch (e) {
           // Halaman > 1 yang gagal tidak membuang item yang sudah tampil.
-          if (_items.isEmpty && tries == 0) rethrow;
+          if (_items.isEmpty && fresh.isEmpty && fetched == 1) rethrow;
           next = const [];
         }
         if (!mounted) return;
-        fresh = [for (final c in next) if (!known.contains(c.id)) c];
-        if (fresh.isNotEmpty) break;
+        final add = [for (final c in next) if (known.add(c.id)) c];
+        if (add.isEmpty) {
+          empties++;
+        } else {
+          empties = 0;
+          fresh.addAll(add);
+        }
       }
       setState(() {
         _page = page;
@@ -352,15 +434,24 @@ class _PagedComicGridState extends State<_PagedComicGrid> {
         ),
       );
     }
-    return _ComicGridView(comics: _items, controller: _scroll, loading: _loading);
+    // Muat halaman berikut saat mendekati ujung daftar.
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.vertical && n.metrics.pixels > n.metrics.maxScrollExtent - 600) {
+          _loadMore();
+        }
+        return false;
+      },
+      child: ComicGridView(comics: _items, loading: _loading),
+    );
   }
 }
 
-class _ComicGridView extends StatelessWidget {
+class ComicGridView extends StatelessWidget {
   final List<Comic> comics;
   final ScrollController? controller;
   final bool loading;
-  const _ComicGridView({required this.comics, this.controller, this.loading = false});
+  const ComicGridView({required this.comics, this.controller, this.loading = false});
 
   @override
   Widget build(BuildContext context) {
@@ -368,7 +459,7 @@ class _ComicGridView extends StatelessWidget {
       controller: controller,
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
           sliver: SliverGrid(
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 160,
@@ -482,6 +573,18 @@ class _FilterSheetState extends State<_FilterSheet> {
                         label: Text(st.label),
                         selected: _f.status == st,
                         onSelected: (_) => setState(() => _f = _f.copyWith(status: st)),
+                      ),
+                  ],
+                ),
+                title('Jumlah chapter'),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final r in ComicChapterRange.values)
+                      ChoiceChip(
+                        label: Text(r.label),
+                        selected: _f.chapters == r,
+                        onSelected: (_) => setState(() => _f = _f.copyWith(chapters: r)),
                       ),
                   ],
                 ),
