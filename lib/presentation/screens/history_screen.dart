@@ -14,6 +14,7 @@ import '../widgets/comic_cover.dart';
 import '../widgets/media_kind_toggle.dart';
 import 'comic_detail_screen.dart';
 import 'novel_detail_screen.dart';
+import '../../data/models/novel.dart' show NovelSourceIdX;
 import '../../data/repositories/novel_repository.dart';
 import 'novel_home_screen.dart' show NovelCover;
 import 'player_screen.dart';

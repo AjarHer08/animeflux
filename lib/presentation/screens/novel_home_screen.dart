@@ -4,7 +4,7 @@ library;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-import '../../data/models/comic.dart' show ComicGenre, ComicStatusFilter;
+import '../../data/models/comic.dart' show ComicGenre, ComicStatusFilter, ComicStatusFilterX;
 import '../../data/models/novel.dart';
 import '../../data/repositories/novel_repository.dart';
 import 'novel_detail_screen.dart';
