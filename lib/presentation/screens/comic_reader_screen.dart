@@ -7,10 +7,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/adblock/adblock_engine.dart';
+import '../../core/translation/translation_prefs.dart';
 import '../../data/models/comic.dart';
 import '../../data/repositories/comic_download_repository.dart';
 import '../../data/repositories/comic_repository.dart';
 import '../widgets/comic_image.dart';
+import '../widgets/comic_translate_overlay.dart';
 import 'browser_screen.dart';
 
 class ComicReaderScreen extends StatefulWidget {
@@ -42,6 +44,7 @@ class _ComicReaderScreenState extends State<ComicReaderScreen> with WidgetsBindi
   bool _loading = true;
   String? _error;
   bool _bars = true;
+  bool _translate = false; // terjemahkan balon teks
 
   ScrollController? _ctrl;
   double _width = 0;
@@ -255,6 +258,36 @@ class _ComicReaderScreenState extends State<ComicReaderScreen> with WidgetsBindi
                     padding: EdgeInsets.symmetric(horizontal: 4),
                     child: Icon(Icons.download_done, size: 20),
                   ),
+                PopupMenuButton<String>(
+                  icon: Icon(Icons.translate, color: _translate ? Colors.lightBlueAccent : null),
+                  tooltip: 'Terjemahan',
+                  onSelected: (v) {
+                    final tp = TranslationPrefs.instance;
+                    setState(() {
+                      if (v == 'toggle') {
+                        _translate = !_translate;
+                      } else if (v.startsWith('src:')) {
+                        tp.setSource(v.substring(4));
+                        _translate = true;
+                      }
+                    });
+                  },
+                  itemBuilder: (_) => [
+                    CheckedPopupMenuItem(
+                      value: 'toggle',
+                      checked: _translate,
+                      child: Text('Terjemahkan ke ${kTargetLanguages[TranslationPrefs.instance.target]}'),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(enabled: false, child: Text('Bahasa teks di gambar')),
+                    for (final e in kSourceLanguages.entries)
+                      CheckedPopupMenuItem(
+                        value: 'src:${e.key}',
+                        checked: TranslationPrefs.instance.source == e.key,
+                        child: Text(e.value),
+                      ),
+                  ],
+                ),
                 IconButton(
                   icon: const Icon(Icons.public),
                   tooltip: 'Buka chapter di browser',
@@ -321,7 +354,7 @@ class _ComicReaderScreenState extends State<ComicReaderScreen> with WidgetsBindi
                         );
                       }
                       final local = _local;
-                      return ComicNetImage(
+                      final image = ComicNetImage(
                         key: ValueKey('${_chapter.url}#$i'),
                         source: widget.comic.source,
                         url: local != null ? '' : _pages[i],
@@ -338,6 +371,26 @@ class _ComicReaderScreenState extends State<ComicReaderScreen> with WidgetsBindi
                                 style: const TextStyle(color: Colors.white54)),
                           ),
                         ),
+                      );
+                      if (!_translate) return image;
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          image,
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: ListenableBuilder(
+                                listenable: TranslationPrefs.instance,
+                                builder: (_, __) => ComicTranslateOverlay(
+                                  key: ValueKey('${_chapter.url}#$i|${TranslationPrefs.instance.signature}'),
+                                  source: widget.comic.source,
+                                  url: local != null ? '' : _pages[i],
+                                  localPath: local?[i],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       );
                     },
                   ),

@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/adblock/adblock_engine.dart';
 import '../../core/constants.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/translation/translation_prefs.dart';
 import '../providers/favorites_providers.dart';
 import '../../data/models/comic.dart';
 import '../../data/models/novel.dart';
@@ -222,6 +223,76 @@ class SettingsScreen extends ConsumerWidget {
                     context,
                     MaterialPageRoute(builder: (_) => const AccountScreen()),
                   ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 16),
+
+            // === Terjemahan ===
+            _SectionCard(
+              title: 'Terjemahan',
+              icon: Icons.translate,
+              children: [
+                ListenableBuilder(
+                  listenable: TranslationPrefs.instance,
+                  builder: (context, _) {
+                    final tp = TranslationPrefs.instance;
+                    return Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.memory),
+                          title: const Text('Mesin terjemahan'),
+                          subtitle: Text(tp.engine.label),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _pickOne<TranslationEngine>(
+                            context,
+                            title: 'Mesin terjemahan',
+                            current: tp.engine,
+                            options: {for (final e in TranslationEngine.values) e: e.label},
+                            onPick: tp.setEngine,
+                          ),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.flag_outlined),
+                          title: const Text('Bahasa tujuan'),
+                          subtitle: Text(kTargetLanguages[tp.target] ?? tp.target),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _pickOne<String>(
+                            context,
+                            title: 'Bahasa tujuan',
+                            current: tp.target,
+                            options: kTargetLanguages,
+                            onPick: tp.setTarget,
+                          ),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.text_fields),
+                          title: const Text('Bahasa teks di gambar / novel'),
+                          subtitle: Text(
+                              '${kSourceLanguages[tp.source] ?? tp.source}\nPilih Jepang/Korea/Mandarin untuk manga/manhwa/manhua raw'),
+                          isThreeLine: true,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _pickOne<String>(
+                            context,
+                            title: 'Bahasa teks di gambar',
+                            current: tp.source,
+                            options: kSourceLanguages,
+                            onPick: tp.setSource,
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: Text(
+                            'Di pembaca komik ketuk ikon terjemah di bar atas. Mesin "Di perangkat" '
+                            'mengunduh model bahasa sekali (±30 MB per bahasa) lalu bisa offline; '
+                            'mesin online mengirim teks ke Google Translate.',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -621,6 +692,33 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (ok == true) await MangaDexPrefs.setSelected(chosen.toList());
+  }
+
+  Future<void> _pickOne<T>(
+    BuildContext context, {
+    required String title,
+    required T current,
+    required Map<T, String> options,
+    required void Function(T) onPick,
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(title),
+        children: [
+          for (final e in options.entries)
+            ListTile(
+              dense: true,
+              leading: Icon(e.key == current ? Icons.radio_button_checked : Icons.radio_button_off),
+              title: Text(e.value),
+              onTap: () {
+                onPick(e.key);
+                Navigator.pop(ctx);
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   Future<bool?> _confirm(BuildContext context, String title) {

@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/novel_reader_prefs.dart';
+import '../../core/translation/translation_prefs.dart';
+import '../../core/translation/translation_service.dart';
 import '../../data/models/novel.dart';
 import '../../data/repositories/novel_repository.dart';
 import '../../data/scrapers/novel/novel_scraper.dart';
@@ -30,8 +32,42 @@ class _NovelReaderScreenState extends State<NovelReaderScreen> {
   final _scroll = ScrollController();
   late int _index = widget.index;
   Future<NovelContent>? _future;
+  NovelContent? _content;
   bool _bars = true;
   bool _restored = false;
+
+  // Terjemahan chapter: hasil disimpan per chapter + pengaturan.
+  bool _translate = false;
+  bool _translating = false;
+  String? _transError;
+  final Map<String, List<String>> _trCache = {};
+
+  String _trKey() => '${_chapter.url}|${TranslationPrefs.instance.signature}';
+
+  Future<void> _toggleTranslate(NovelContent c) async {
+    if (_translate) {
+      setState(() => _translate = false);
+      return;
+    }
+    setState(() {
+      _translate = true;
+      _transError = null;
+    });
+    final key = _trKey();
+    if (_trCache.containsKey(key)) return;
+    setState(() => _translating = true);
+    try {
+      final out = await TranslationService.instance.translate([c.title, ...c.paragraphs]);
+      if (!mounted) return;
+      _trCache[key] = out;
+    } catch (e) {
+      if (!mounted) return;
+      _transError = '$e';
+      _translate = false;
+    } finally {
+      if (mounted) setState(() => _translating = false);
+    }
+  }
 
   NovelChapter get _chapter => widget.novel.chapters[_index];
 
@@ -52,9 +88,12 @@ class _NovelReaderScreenState extends State<NovelReaderScreen> {
 
   void _load() {
     _restored = false;
+    _translate = false;
+    _content = null;
     final ch = _chapter;
     _future = novelRepository.scraperFor(widget.novel.source).getChapter(ch).then((c) {
       _lib.markRead(widget.novel.id, ch, novel: widget.novel);
+      _content = c;
       return c;
     });
     setState(() {});
@@ -136,7 +175,11 @@ class _NovelReaderScreenState extends State<NovelReaderScreen> {
                           ),
                         );
                       }
-                      final c = snap.data!;
+                      final c0 = snap.data!;
+                      final tr = _translate ? _trCache[_trKey()] : null;
+                      final c = tr == null || tr.length != c0.paragraphs.length + 1
+                          ? c0
+                          : NovelContent(title: tr[0], paragraphs: tr.sublist(1));
                       _restore();
                       final top = MediaQuery.paddingOf(context).top + 64;
                       final style = TextStyle(
@@ -210,6 +253,35 @@ class _NovelReaderScreenState extends State<NovelReaderScreen> {
                               style: TextStyle(color: dark ? Colors.white : Colors.black),
                             ),
                           ),
+                          if (_translating)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 8),
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          else
+                            IconButton(
+                              tooltip: _translate ? 'Tampilkan teks asli' : 'Terjemahkan chapter',
+                              icon: Icon(
+                                Icons.translate,
+                                color: _translate
+                                    ? Theme.of(context).colorScheme.primary
+                                    : (dark ? Colors.white : Colors.black),
+                              ),
+                              onPressed: () {
+                                final c = _content;
+                                if (c == null) return;
+                                _toggleTranslate(c).then((_) {
+                                  if (mounted && _transError != null) {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(SnackBar(content: Text(_transError!)));
+                                  }
+                                });
+                              },
+                            ),
                           IconButton(
                             tooltip: 'Tampilan',
                             icon: Icon(Icons.text_fields, color: dark ? Colors.white : Colors.black),

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.1
+
+- Novel MeioNovels: daftar chapter yang dimuat lewat JavaScript kini terbaca (WebView tersembunyi + pola `/baca/arsip/`).
+- Termasuk semua fitur 1.3.0 (terjemahan balon komik dan novel).
+
+## 1.3.0
+
+- **Terjemahan balon teks komik**: ikon terjemah di bar atas pembaca. OCR membaca tiap balon (Latin, Jepang, Korea, Mandarin) lalu teks terjemahan menimpa balon aslinya.
+- **Terjemahan novel**: ikon terjemah di pembaca novel (ketuk lagi untuk teks asli).
+- Pengaturan > Terjemahan: mesin online (Google Translate) atau di perangkat (ML Kit, offline setelah model terunduh), bahasa tujuan, dan bahasa teks di gambar.
+- Catatan: build iOS belum disesuaikan untuk paket ML Kit.
+
 ## 1.2.0
 
 - **MangaDex** ditambahkan sebagai sumber komik (API resmi): jelajah, cari, filter genre/status/tipe, detail, dan baca. Bahasa chapter bisa dipilih di Pengaturan (Indonesia, Inggris, raw).
