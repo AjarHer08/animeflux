@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+
+- Terjemahan komik lebih andal: gambar webtoon tinggi dipotong sebelum OCR, banyak balon dikirim sekaligus per permintaan, ulang otomatis saat dibatasi, dan halaman yang sudah di-scroll jauh tidak diproses.
+- MeioNovels: situs memblokir pembacaan otomatis (daftar chapter dimuat JS "untuk mencegah penyalinan otomatis", robots.txt melarang /baca/ dan /jelajahi). Aplikasi tidak lagi mencoba menembusnya; tersedia tombol "Baca di browser".
+
 ## 1.3.1
 
 - Novel MeioNovels: daftar chapter yang dimuat lewat JavaScript kini terbaca (WebView tersembunyi + pola `/baca/arsip/`).

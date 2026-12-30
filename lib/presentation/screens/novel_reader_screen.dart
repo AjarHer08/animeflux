@@ -14,6 +14,7 @@ import '../../data/models/novel.dart';
 import '../../data/repositories/novel_repository.dart';
 import '../../data/scrapers/novel/novel_scraper.dart';
 import '../widgets/novel_reader_settings_sheet.dart';
+import 'browser_screen.dart';
 
 class NovelReaderScreen extends StatefulWidget {
   final Novel novel;
@@ -170,6 +171,17 @@ class _NovelReaderScreenState extends State<NovelReaderScreen> {
                                     textAlign: TextAlign.center, style: TextStyle(color: fg)),
                                 const SizedBox(height: 12),
                                 if (!locked) FilledButton.tonal(onPressed: _load, child: const Text('Coba lagi')),
+                                const SizedBox(height: 8),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.public),
+                                  label: const Text('Baca di browser'),
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => BrowserScreen(url: _chapter.url, title: _chapter.title),
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),

@@ -38,6 +38,13 @@ class ComicTranslateOverlay extends StatefulWidget {
 
 class _ComicTranslateOverlayState extends State<ComicTranslateOverlay> {
   late Future<_TPage> _future = _run();
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   String get _key => '${widget.localPath ?? widget.url}|${TranslationPrefs.instance.signature}';
 
@@ -63,12 +70,20 @@ class _ComicTranslateOverlayState extends State<ComicTranslateOverlay> {
   }
 
   Future<_TPage> _run() async {
+    try {
+      return await _runInner();
+    } on OcrCancelled {
+      return const _TPage(Size.zero, []);
+    }
+  }
+
+  Future<_TPage> _runInner() async {
     final key = _key;
     final hit = _cache[key];
     if (hit != null) return hit;
     final prefs = TranslationPrefs.instance;
     final path = await _file();
-    final ocr = await OcrService.read(path, prefs.source);
+    final ocr = await OcrService.read(path, prefs.source, cancelled: () => _disposed);
     if (ocr.blocks.isEmpty) {
       final empty = _TPage(ocr.size, const []);
       _cache[key] = empty;
