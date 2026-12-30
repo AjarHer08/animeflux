@@ -9,6 +9,7 @@ import '../../data/models/comic.dart';
 import '../../data/repositories/comic_repository.dart';
 import '../widgets/comic_cover.dart';
 import 'comic_detail_screen.dart';
+import 'novel_home_screen.dart';
 
 enum _Mode { latest, popular, bookmark }
 
@@ -26,6 +27,10 @@ class _ComicHomeScreenState extends State<ComicHomeScreen> {
   String _query = '';
   final _searchCtrl = TextEditingController();
   Timer? _debounce;
+
+  /// false = Komik, true = Novel (novel dibuat saat pertama dipilih).
+  bool _novel = false;
+  bool _novelBuilt = false;
 
   @override
   void dispose() {
@@ -69,6 +74,19 @@ class _ComicHomeScreenState extends State<ComicHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return IndexedStack(
+      index: _novel ? 1 : 0,
+      children: [
+        _comicBody(context),
+        if (_novelBuilt)
+          NovelHomeScreen(onSwitchToComic: () => setState(() => _novel = false))
+        else
+          const SizedBox.shrink(),
+      ],
+    );
+  }
+
+  Widget _comicBody(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return SafeArea(
       // Header (judul, pencarian, filter) ikut ter-scroll bersama daftar: hilang
@@ -82,8 +100,33 @@ class _ComicHomeScreenState extends State<ComicHomeScreen> {
               children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text('Komik',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('Komik',
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineMedium
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Komik')),
+                    ButtonSegment(value: true, label: Text('Novel')),
+                  ],
+                  selected: const {false},
+                  onSelectionChanged: (sel) {
+                    if (sel.first) {
+                      setState(() {
+                        _novel = true;
+                        _novelBuilt = true;
+                      });
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

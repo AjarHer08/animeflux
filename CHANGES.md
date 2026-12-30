@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- **MangaDex** ditambahkan sebagai sumber komik (API resmi): jelajah, cari, filter genre/status/tipe, detail, dan baca. Bahasa chapter bisa dipilih di Pengaturan (Indonesia, Inggris, raw).
+- **Novel** (sumber MeioNovels): pilihan **Komik | Novel** di tab Komik, dengan jenis, urutan, status, genre, dan pencarian. Favorit dan Riwayat punya segmen Novel.
+- **Pembaca novel dengan latar kustom**: tema siap pakai, warna sendiri (RGB), atau gambar dari galeri + redaman; ukuran huruf, jarak, margin, font; posisi baca tersimpan.
+- Chapter novel berkoin/terkunci hanya ditandai, tidak dilewati.
+- Parser MeioNovels berbasis pola URL karena HTML situs belum bisa dipastikan; kirim contoh halaman bila ada yang tidak terbaca.
+- Terjemahan (balon teks komik + novel) menyusul di tahap berikutnya.
+
 ## 1.1.17
 
 - Filter jumlah chapter diubah jadi **minimal chapter**: Semua, 20+, 50+, 100+ (komik dengan chapter sedikit tersaring keluar, yang banyak tetap tampil).

@@ -13,6 +13,9 @@ import '../providers/favorites_providers.dart';
 import '../widgets/comic_cover.dart';
 import '../widgets/media_kind_toggle.dart';
 import 'comic_detail_screen.dart';
+import 'novel_detail_screen.dart';
+import '../../data/repositories/novel_repository.dart';
+import 'novel_home_screen.dart' show NovelCover;
 import 'player_screen.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -33,7 +36,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         title: Text(isAnime ? 'Hapus semua riwayat tonton?' : 'Hapus semua riwayat baca?'),
         content: Text(isAnime
             ? 'Semua riwayat tonton anime akan dihapus permanen.'
-            : 'Daftar riwayat baca komik akan dihapus. Tanda chapter yang sudah dibaca tetap tersimpan.'),
+            : (_kind == MediaKind.novel
+                ? 'Daftar riwayat baca novel akan dihapus. Tanda chapter yang sudah dibaca tetap tersimpan.'
+                : 'Daftar riwayat baca komik akan dihapus. Tanda chapter yang sudah dibaca tetap tersimpan.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hapus')),
@@ -45,6 +50,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       final repo = await ref.read(historyRepositoryProvider.future);
       await repo.clear();
       ref.invalidate(historyListProvider);
+    } else if (_kind == MediaKind.novel) {
+      await NovelLibrary.instance.clearHistory();
     } else {
       await ComicLibrary.instance.clearHistory();
     }
@@ -87,7 +94,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
           ),
           Expanded(
-            child: _kind == MediaKind.anime ? _animeList() : const _ComicHistoryList(),
+            child: switch (_kind) {
+              MediaKind.anime => _animeList(),
+              MediaKind.comic => const _ComicHistoryList(),
+              MediaKind.novel => const _NovelHistoryList(),
+            },
           ),
         ],
       ),
@@ -197,6 +208,65 @@ class _ComicHistoryTile extends StatelessWidget {
     if (d.inHours < 24) return '${d.inHours} jam lalu';
     if (d.inDays < 7) return '${d.inDays} hari lalu';
     return '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
+  }
+}
+
+class _NovelHistoryList extends StatelessWidget {
+  const _NovelHistoryList();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: NovelLibrary.instance,
+      builder: (context, _) {
+        final list = NovelLibrary.instance.history;
+        if (list.isEmpty) {
+          return const _EmptyState(
+            icon: Icons.history,
+            title: 'Belum ada riwayat baca',
+            description: 'Setelah membaca chapter novel, riwayatnya akan muncul di sini.',
+          );
+        }
+        final scheme = Theme.of(context).colorScheme;
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: list.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, i) {
+            final e = list[i];
+            return ListTile(
+              contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(width: 56, height: 80, child: NovelCover(novel: e.novel)),
+              ),
+              title: Text(e.novel.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (e.chapterTitle.isNotEmpty)
+                    Text(e.chapterTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${e.novel.source.label} • ${_ComicHistoryTile._ago(e.at)}',
+                    style: TextStyle(fontSize: 11, color: scheme.outline),
+                  ),
+                ],
+              ),
+              trailing: IconButton(
+                icon: const Icon(Icons.close, size: 20),
+                tooltip: 'Hapus dari riwayat',
+                onPressed: () => NovelLibrary.instance.removeHistory(e.novel.id),
+              ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => NovelDetailScreen(novel: e.novel)),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 }
 

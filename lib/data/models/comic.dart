@@ -1,11 +1,11 @@
-/// Model komik (Komiku, Komikstation, Kiryuu).
+/// Model komik (Komiku, Komikstation, Kiryuu, MangaDex).
 library;
 
 import 'package:equatable/equatable.dart';
 
 import '../../core/theme/app_theme.dart' show sharedPreferencesInstance;
 
-enum ComicSourceId { komikstation, kiryuu, komiku }
+enum ComicSourceId { komikstation, kiryuu, komiku, mangadex }
 
 /// Kategori tipe komik per sumber: Manga (Jepang), Manhwa (Korea), Manhua (Tiongkok).
 enum ComicCategory { all, manga, manhwa, manhua }
@@ -160,6 +160,8 @@ extension ComicSourceIdX on ComicSourceId {
         return 'Kiryuu';
       case ComicSourceId.komiku:
         return 'Komiku';
+      case ComicSourceId.mangadex:
+        return 'MangaDex';
     }
   }
 
@@ -171,6 +173,9 @@ extension ComicSourceIdX on ComicSourceId {
         return 'https://v7.kiryuu.to';
       case ComicSourceId.komiku:
         return 'https://komiku.org';
+      case ComicSourceId.mangadex:
+        // Alamat API resmi MangaDex (bukan situs web).
+        return 'https://api.mangadex.org';
     }
   }
 

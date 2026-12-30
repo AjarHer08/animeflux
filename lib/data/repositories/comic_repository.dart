@@ -10,6 +10,7 @@ import '../models/comic.dart';
 import '../scrapers/comic/comic_scraper.dart';
 import '../scrapers/comic/kiryuu_scraper.dart';
 import '../scrapers/comic/komiku_scraper.dart';
+import '../scrapers/comic/mangadex_scraper.dart';
 import '../scrapers/comic/mangastream_scraper.dart';
 
 class ComicRepository {
@@ -17,6 +18,7 @@ class ComicRepository {
     ComicSourceId.komikstation: MangaStreamScraper(),
     ComicSourceId.kiryuu: KiryuuScraper(),
     ComicSourceId.komiku: KomikuScraper(),
+    ComicSourceId.mangadex: MangaDexScraper(),
   };
 
   ComicScraper scraperFor(ComicSourceId id) => _scrapers[id]!;

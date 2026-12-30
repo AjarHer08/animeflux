@@ -19,6 +19,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/comic.dart' show ComicSourceId, ComicSourceIdX;
+import '../../data/models/novel.dart' show NovelSourceId, NovelSourceIdX;
 import '../constants.dart';
 import '../utils/http_client.dart';
 import '../utils/logger.dart';
@@ -388,6 +389,7 @@ class AdblockEngine extends ChangeNotifier {
       final urls = [
         for (final s in SourceId.values) s.baseUrl,
         for (final s in ComicSourceId.values) s.baseUrl,
+        for (final s in NovelSourceId.values) s.baseUrl,
       ];
       for (final u in urls) {
         final h = Uri.tryParse(u)?.host ?? '';

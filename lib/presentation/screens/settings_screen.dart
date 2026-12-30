@@ -15,6 +15,8 @@ import '../../core/constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../providers/favorites_providers.dart';
 import '../../data/models/comic.dart';
+import '../../data/models/novel.dart';
+import '../../data/scrapers/comic/mangadex_scraper.dart' show MangaDexPrefs;
 import '../widgets/glass.dart';
 import '../widgets/update_dialog.dart';
 import 'account_screen.dart';
@@ -259,6 +261,20 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: const Text('Ubah jika situs pindah domain (mis. v7 → v8)'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _editDomains(context),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.auto_stories_outlined),
+                  title: const Text('Domain sumber novel'),
+                  subtitle: const Text('Ubah jika situs novel pindah domain'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _editNovelDomains(context),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.translate),
+                  title: const Text('Bahasa chapter MangaDex'),
+                  subtitle: const Text('Indonesia, Inggris, atau raw — berlaku saat membuka komik MangaDex'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _mangaDexLangs(context),
                 ),
               ],
             ),
@@ -562,6 +578,50 @@ class SettingsScreen extends ConsumerWidget {
             (label: s.label, current: s.baseUrl, fallback: s.defaultBaseUrl, save: s.setBaseUrl),
         ],
       );
+
+  Future<void> _editNovelDomains(BuildContext context) => _domainDialog(
+        context,
+        title: 'Domain sumber novel',
+        items: [
+          for (final s in NovelSourceId.values)
+            (label: s.label, current: s.baseUrl, fallback: s.defaultBaseUrl, save: s.setBaseUrl),
+        ],
+      );
+
+  Future<void> _mangaDexLangs(BuildContext context) async {
+    final chosen = MangaDexPrefs.selected.toSet();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setSt) => AlertDialog(
+          title: const Text('Bahasa chapter MangaDex'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final e in MangaDexPrefs.languages.entries)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(e.value),
+                  value: chosen.contains(e.key),
+                  onChanged: (v) => setSt(() {
+                    if (v == true) {
+                      chosen.add(e.key);
+                    } else if (chosen.length > 1) {
+                      chosen.remove(e.key);
+                    }
+                  }),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) await MangaDexPrefs.setSelected(chosen.toList());
+  }
 
   Future<bool?> _confirm(BuildContext context, String title) {
     return showDialog<bool>(

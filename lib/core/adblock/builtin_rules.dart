@@ -17,6 +17,11 @@ const List<String> kAdblockNeverBlock = [
   'otakudesu.blog',
   'hidoristream.online',
   'lendrive.web.id',
+  'meionovels.com',
+  'mangadex.org',
+  'mangadex.network',
+  'api.mangadex.org',
+  'uploads.mangadex.org',
 ];
 
 const String kBuiltinFilterList = r'''

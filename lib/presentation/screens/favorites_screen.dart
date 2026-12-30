@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/anime.dart';
 import '../../data/repositories/comic_repository.dart';
+import '../../data/repositories/novel_repository.dart';
 import '../providers/favorites_providers.dart';
 import '../widgets/anime_grid.dart';
 import '../widgets/media_kind_toggle.dart';
 import 'comic_home_screen.dart' show ComicGridView;
 import 'detail_screen.dart';
+import 'novel_home_screen.dart' show NovelGridView;
 
 class FavoritesScreen extends ConsumerStatefulWidget {
   const FavoritesScreen({super.key});
@@ -44,7 +46,11 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
             ),
           ),
           Expanded(
-            child: _kind == MediaKind.anime ? _animeList() : const _ComicBookmarks(),
+            child: switch (_kind) {
+              MediaKind.anime => _animeList(),
+              MediaKind.comic => const _ComicBookmarks(),
+              MediaKind.novel => const _NovelBookmarks(),
+            },
           ),
         ],
       ),
@@ -98,6 +104,28 @@ class _ComicBookmarks extends StatelessWidget {
           );
         }
         return ComicGridView(comics: list);
+      },
+    );
+  }
+}
+
+class _NovelBookmarks extends StatelessWidget {
+  const _NovelBookmarks();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: NovelLibrary.instance,
+      builder: (context, _) {
+        final list = NovelLibrary.instance.bookmarks;
+        if (list.isEmpty) {
+          return const _EmptyState(
+            icon: Icons.bookmark_outline,
+            title: 'Belum ada favorit novel',
+            description: 'Tekan ikon bookmark di halaman detail novel untuk menyimpan ke favorit.',
+          );
+        }
+        return NovelGridView(novels: list);
       },
     );
   }

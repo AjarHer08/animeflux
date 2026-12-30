@@ -3,7 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-enum MediaKind { anime, comic }
+enum MediaKind { anime, comic, novel }
 
 class MediaKindToggle extends StatelessWidget {
   final MediaKind value;
@@ -24,6 +24,11 @@ class MediaKindToggle extends StatelessWidget {
           value: MediaKind.comic,
           icon: Icon(Icons.menu_book_outlined),
           label: Text('Komik'),
+        ),
+        ButtonSegment(
+          value: MediaKind.novel,
+          icon: Icon(Icons.auto_stories_outlined),
+          label: Text('Novel'),
         ),
       ],
       selected: {value},
