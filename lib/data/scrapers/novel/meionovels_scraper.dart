@@ -11,13 +11,14 @@ import 'package:html/dom.dart' as dom;
 import '../../../core/utils/html_utils.dart';
 import '../../../core/utils/http_client.dart';
 import '../../../core/utils/logger.dart';
+import '../../../core/utils/web_fetcher.dart';
 import '../../models/comic.dart' show ComicGenre, ComicStatusFilter;
 import '../../models/novel.dart';
 import '../scraper_utils.dart';
 import 'novel_scraper.dart';
 
 final _novelHref = RegExp(r'^/novel/([^/?#]+)/?$');
-final _chapterHref = RegExp(r'^/novel/([^/?#]+)/(?:(mtl|htl)/)?chapter-([^/?#]+)/?$');
+final _chapterHref = RegExp(r'^/(?:novel|baca/arsip)/([^/?#]+)/(?:(mtl|htl)/)?chapter-([^/?#]+)/?$');
 
 const _fallbackGenres = <ComicGenre>[
   ComicGenre('action', 'Action'),
@@ -233,17 +234,36 @@ class MeioNovelsScraper extends NovelScraper {
     final html = await _http.getHtml(novel.url);
     var doc = parseHtml(html);
     var chapters = parseChapters(doc, baseUrl, novel.slug);
-    if (chapters.isEmpty) {
-      chapters = await _ajaxChapters(novel, doc);
+    // Daftar chapter dimuat lewat JavaScript ("Memuat daftar chapter…"): di HTML
+    // statis hanya ada 1-2 tautan. Bila sedikit, coba AJAX lalu render WebView.
+    if (chapters.length < 3) {
+      final more = await _ajaxChapters(novel, doc);
+      if (more.length > chapters.length) chapters = more;
     }
-    if (chapters.isEmpty) {
+    if (chapters.length < 3) {
       try {
-        final rendered = parseHtml(await _http.getHtmlRendered(novel.url));
-        chapters = parseChapters(rendered, baseUrl, novel.slug);
-        if (chapters.isNotEmpty) doc = rendered;
+        final renderedHtml = await WebFetcher.fetch(
+          novel.url,
+          settle: const Duration(seconds: 8),
+        );
+        final rendered = parseHtml(renderedHtml);
+        var rc = parseChapters(rendered, baseUrl, novel.slug);
+        if (rc.length < 3) {
+          final scanned = scanChapterUrls(renderedHtml, baseUrl, novel.slug);
+          if (scanned.length > rc.length) rc = scanned;
+        }
+        if (rc.length > chapters.length) {
+          chapters = rc;
+          doc = rendered;
+        }
       } catch (e) {
         logger.w('MeioNovels render gagal: $e');
       }
+    }
+
+    if (chapters.length < 3) {
+      final scanned = scanChapterUrls(html, baseUrl, novel.slug);
+      if (scanned.length > chapters.length) chapters = scanned;
     }
 
     final title = cleanText(doc.querySelector('h1')?.text);
@@ -311,12 +331,39 @@ class MeioNovelsScraper extends NovelScraper {
 
       final dm = RegExp(r'(\d{1,2}\s+\w+\s+\d{4}|\w+\s+\d{1,2},\s*\d{4}|\d{4}-\d{2}-\d{2})')
           .firstMatch(a.parent?.text ?? '');
-      out[path!] = NovelChapter(
+      out['${kind ?? ''}|$num'] = NovelChapter(
         title: title,
         url: absoluteUrl(base, path),
         number: num,
         date: dm?.group(1),
         locked: locked,
+      );
+    }
+    final list = out.values.toList();
+    list.sort((a, b) {
+      final na = double.tryParse(a.number ?? '') ?? -1;
+      final nb = double.tryParse(b.number ?? '') ?? -1;
+      return nb.compareTo(na);
+    });
+    return list;
+  }
+
+  /// Cadangan: cari URL chapter di teks mentah HTML (skrip/JSON/atribut data),
+  /// untuk daftar yang dipasang oleh JavaScript bukan lewat tautan <a>.
+  static List<NovelChapter> scanChapterUrls(String raw, String base, String slug) {
+    final text = raw.replaceAll(r'\/', '/');
+    final re = RegExp(
+      '/(?:novel|baca/arsip)/${RegExp.escape(slug)}/(?:(mtl|htl)/)?chapter-([0-9]+(?:[.-][0-9]+)?)',
+    );
+    final out = <String, NovelChapter>{};
+    for (final m in re.allMatches(text)) {
+      final kind = m.group(1);
+      final num = m.group(2)!;
+      final path = m.group(0)!;
+      out['${kind ?? ''}|$num'] = NovelChapter(
+        title: kind == null ? 'Chapter $num' : 'Chapter $num (${kind.toUpperCase()})',
+        url: absoluteUrl(base, path),
+        number: num,
       );
     }
     final list = out.values.toList();
@@ -347,7 +394,7 @@ class MeioNovelsScraper extends NovelScraper {
     var content = parseChapterDoc(doc, chapter.title);
     if (content.paragraphs.isEmpty) {
       try {
-        doc = parseHtml(await _http.getHtmlRendered(chapter.url));
+        doc = parseHtml(await WebFetcher.fetch(chapter.url, settle: const Duration(seconds: 6)));
         content = parseChapterDoc(doc, chapter.title);
       } catch (e) {
         logger.w('MeioNovels chapter render gagal: $e');

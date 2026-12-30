@@ -37,6 +37,15 @@ void main() {
     expect(c[1].title, contains('MTL'));
   });
 
+  test('parseChapters: pola /baca/arsip/ dan scanChapterUrls', () {
+    final doc = parse('<a href="/baca/arsip/x/chapter-1">Chapter 1</a><a href="/novel/x/chapter-0/">Mulai</a>');
+    final c = MeioNovelsScraper.parseChapters(doc, _base, 'x');
+    expect(c.map((e) => e.number), ['1', '0']);
+    final s = MeioNovelsScraper.scanChapterUrls(
+        '{"u":"\\/baca\\/arsip\\/x\\/chapter-2"} /baca/arsip/x/chapter-3', _base, 'x');
+    expect(s.map((e) => e.number), ['3', '2']);
+  });
+
   test('parseChapterDoc: ambil paragraf, buang iklan', () {
     final doc = parse('''
 <h1>Chapter 5</h1>
