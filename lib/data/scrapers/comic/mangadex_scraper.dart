@@ -6,7 +6,11 @@
 /// - Halaman: `GET /at-home/server/{chapterId}` -> `{baseUrl}/data/{hash}/{file}`
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 
 import '../../../core/theme/app_theme.dart' show sharedPreferencesInstance;
 import '../../models/comic.dart';
@@ -61,7 +65,61 @@ class MangaDexScraper extends ComicScraper {
           receiveTimeout: const Duration(seconds: 30),
           headers: {'User-Agent': _kUserAgent, 'Accept': 'application/json'},
           validateStatus: (s) => s != null,
-        ));
+        )) {
+    // Bila koneksi biasa gagal (mis. DNS diblokir ISP), pakai alamat IP dari
+    // DNS-over-HTTPS (Cloudflare) tetapi tetap berbicara TLS ke nama host asli.
+    _dio.httpClientAdapter = IOHttpClientAdapter(createHttpClient: () {
+      final c = HttpClient();
+      c.connectionFactory = (Uri uri, String? proxyHost, int? proxyPort) async {
+        if (proxyHost != null && proxyPort != null) {
+          return Socket.startConnect(proxyHost, proxyPort);
+        }
+        if (_useDoh) {
+          try {
+            final ips = await _resolveDoh(uri.host);
+            if (ips.isNotEmpty) {
+              return Socket.startConnect(ips.first, uri.port == 0 ? 443 : uri.port);
+            }
+          } catch (_) {}
+        }
+        return Socket.startConnect(uri.host, uri.port == 0 ? 443 : uri.port);
+      };
+      return c;
+    });
+  }
+
+  /// Aktif setelah koneksi biasa gagal; bertahan selama aplikasi berjalan.
+  static bool _useDoh = false;
+  static final Map<String, (List<InternetAddress>, DateTime)> _dohCache = {};
+
+  static Future<List<InternetAddress>> _resolveDoh(String host) async {
+    final hit = _dohCache[host];
+    if (hit != null && DateTime.now().difference(hit.$2) < const Duration(minutes: 10)) {
+      return hit.$1;
+    }
+    final d = Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 6),
+      receiveTimeout: const Duration(seconds: 6),
+      responseType: ResponseType.plain,
+      headers: const {'accept': 'application/dns-json'},
+    ));
+    final r = await d.get<String>(
+      'https://1.1.1.1/dns-query',
+      queryParameters: {'name': host, 'type': 'A'},
+    );
+    final j = jsonDecode(r.data ?? '{}');
+    final out = <InternetAddress>[];
+    if (j is Map && j['Answer'] is List) {
+      for (final a in j['Answer'] as List) {
+        if (a is Map && a['type'] == 1 && a['data'] is String) {
+          final ip = InternetAddress.tryParse(a['data'] as String);
+          if (ip != null) out.add(ip);
+        }
+      }
+    }
+    _dohCache[host] = (out, DateTime.now());
+    return out;
+  }
 
   final Dio _dio;
   List<ComicGenre>? _genres;
@@ -83,6 +141,7 @@ class MangaDexScraper extends ComicScraper {
         .join('&');
     final url = '$baseUrl$path${qs.isEmpty ? '' : '?$qs'}';
     Object? last;
+    var unreachable = false;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
         final res = await _dio.get<dynamic>(url);
@@ -94,8 +153,19 @@ class MangaDexScraper extends ComicScraper {
         if (code != 429 && code < 500) break;
       } on DioException catch (e) {
         last = e.message ?? e.type.name;
+        final net = e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.connectionError;
+        if (net) {
+          unreachable = true;
+          _useDoh = true; // percobaan berikutnya lewat DNS-over-HTTPS
+        }
       }
       await Future<void>.delayed(Duration(milliseconds: 700 * (attempt + 1)));
+    }
+    if (unreachable) {
+      throw Exception('Tidak bisa terhubung ke MangaDex. Kemungkinan diblokir ISP: '
+          'aktifkan DNS Pribadi (Pengaturan Android > Jaringan > DNS pribadi: '
+          'one.one.one.one) atau pakai VPN, lalu coba lagi.');
     }
     throw Exception('MangaDex gagal dimuat ($last)');
   }

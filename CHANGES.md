@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3
+
+- MangaDex: bila koneksi ke api.mangadex.org gagal/timeout (sering karena DNS diblokir ISP), aplikasi otomatis mencoba lagi lewat DNS-over-HTTPS Cloudflare; bila tetap gagal, pesan menjelaskan cara memakai DNS pribadi/VPN.
+
 ## 1.3.2
 
 - Terjemahan komik lebih andal: gambar webtoon tinggi dipotong sebelum OCR, banyak balon dikirim sekaligus per permintaan, ulang otomatis saat dibatasi, dan halaman yang sudah di-scroll jauh tidak diproses.
